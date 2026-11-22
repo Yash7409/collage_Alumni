@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — College Connect</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    (function() {
+      try {
+        const user = JSON.parse(localStorage.getItem('cc_user') || 'null');
+        const pref = (user && user.theme_preference) ? user.theme_preference : (localStorage.getItem('cc_theme') || 'system');
+        const isDark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    .admin-layout {
+      min-height: 100vh;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+    }
+    .admin-navbar {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: var(--shadow-sm);
+    }
+    .admin-container {
+      max-width: 1100px;
+      margin: 32px auto;
+      padding: 0 24px;
+      width: 100%;
+    }
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+    .admin-table th {
+      background: var(--bg-dark);
+      padding: 12px 16px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border);
+    }
+    .admin-table td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-light);
+      vertical-align: middle;
+    }
+    .admin-table tr:hover td {
+      background: #fafafa;
+    }
+  </style>
+</head>
+<body>
+<div id="toast-container" class="toast-container"></div>
+
+<div class="admin-layout">
+  <!-- Admin Navbar -->
+  <header class="admin-navbar">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="width:38px;height:38px;background:linear-gradient(135deg,var(--primary),#818cf8);border-radius:11px;display:flex;align-items:center;justify-content:center;color:white;font-size:1.2rem;box-shadow:0 4px 12px rgba(91,82,240,0.3);">🛡️</div>
+      <div>
+        <h2 style="font-size:1.15rem;margin:0;">College Connect Admin</h2>
+        <span style="font-size:0.75rem;color:var(--text-muted);">Verification & System Governance</span>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <button class="theme-toggle-btn" id="theme-toggle-btn" onclick="toggleTheme()" title="Toggle Dark/Light Mode" aria-label="Toggle theme" style="width:34px;height:34px;font-size:1rem;">
+        <span class="theme-icon-light" style="display:none;">☀️</span>
+        <span class="theme-icon-dark">🌙</span>
+      </button>
+      <a href="/index.html" class="btn btn-secondary btn-sm">← Back to App</a>
+      <button onclick="logout()" class="btn btn-danger btn-sm">Logout</button>
+    </div>
+  </header>
+
+  <!-- Admin Body -->
+  <main class="admin-container">
+    <div style="margin-bottom:28px;">
+      <h1 style="font-size:1.6rem;margin-bottom:6px;">Platform Overview</h1>
+      <p style="color:var(--text-muted);font-size:0.92rem;">Review verification requests, manage accounts, and view platform metrics.</p>
+    </div>
+
+    <!-- Stats row -->
+    <div class="stats-row" id="admin-stats">
+      <div class="stat-card">
+        <div class="stat-value" id="stat-total-users">-</div>
+        <div class="stat-label">Total Users</div>
+      </div>
+      <div class="stat-card" style="border-left:3px solid var(--warning);">
+        <div class="stat-value" id="stat-pending" style="color:var(--warning);">-</div>
+        <div class="stat-label">Pending Verification</div>
+      </div>
+      <div class="stat-card" style="border-left:3px solid var(--success);">
+        <div class="stat-value" id="stat-verified" style="color:var(--success);">-</div>
+        <div class="stat-label">Verified Members</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="stat-posts">-</div>
+        <div class="stat-label">Community Posts</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="stat-referrals">-</div>
+        <div class="stat-label">Referrals Posted</div>
+      </div>
+    </div>
+
+    <!-- Pending Verifications Section -->
+    <div class="card" style="margin-top:24px;padding:0;overflow:hidden;">
+      <div style="padding:18px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--white);">
+        <div>
+          <h3 style="margin-bottom:2px;">Pending Verifications</h3>
+          <p style="font-size:0.85rem;color:var(--text-muted);margin:0;">Alumni and outside email accounts awaiting credentials approval</p>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="loadPendingUsers()">🔄 Refresh</button>
+      </div>
+
+      <div id="pending-container" style="overflow-x:auto;">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/utils.js"></script>
+<script>
+  // Auth guard: admin only
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!getToken()) {
+      window.location.href = '/pages/login.html';
+      return;
+    }
+    const user = getUser();
+    if (!user || user.role !== 'admin') {
+      alert('Access Denied: Administrator role required.');
+      window.location.href = '/index.html';
+      return;
+    }
+    loadAdminStats();
+    loadPendingUsers();
+  });
+
+  async function loadAdminStats() {
+    try {
+      const stats = await apiFetch('/users/admin/stats');
+      document.getElementById('stat-total-users').textContent = stats.totalUsers || 0;
+      document.getElementById('stat-pending').textContent = stats.pendingUsers || 0;
+      document.getElementById('stat-verified').textContent = stats.verifiedUsers || 0;
+      document.getElementById('stat-posts').textContent = stats.totalPosts || 0;
+      document.getElementById('stat-referrals').textContent = stats.totalReferrals || 0;
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  async function loadPendingUsers() {
+    const container = document.getElementById('pending-container');
+    container.innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+    try {
+      const users = await apiFetch('/users/admin/pending');
+      if (!users.length) {
+        container.innerHTML = `
+          <div class="empty-state" style="padding:40px 20px;">
+            <div class="empty-icon">✅</div>
+            <h3>No pending requests</h3>
+            <p>All registered accounts are currently verified and active.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = `
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Batch / Branch</th>
+              <th>Registered</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${users.map(u => `
+              <tr id="user-row-${u.id}">
+                <td>
+                  <strong>${escHtml(u.name)}</strong>
+                </td>
+                <td><code style="font-size:0.85rem;">${escHtml(u.email)}</code></td>
+                <td>${roleBadge(u.role)}</td>
+                <td>Batch ${u.batch_year} · ${escHtml(u.branch)}</td>
+                <td style="color:var(--text-muted);font-size:0.82rem;">${timeAgo(u.created_at)}</td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <button class="btn btn-success btn-sm" onclick="approveUser('${u.id}', '${escHtml(u.name)}')">✓ Approve</button>
+                  <button class="btn btn-danger btn-sm" style="margin-left:6px;" onclick="rejectUser('${u.id}', '${escHtml(u.name)}')">✕ Reject</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>`;
+    } catch (e) {
+      container.innerHTML = `<div class="empty-state" style="color:var(--danger);">${e.message}</div>`;
+    }
+  }
+
+  async function approveUser(id, name) {
+    if (!confirm(`Approve and verify ${name}?`)) return;
+    try {
+      await apiFetch(`/users/${id}/verify`, { method: 'PUT' });
+      toast(`User ${name} approved & verified!`, 'success');
+      document.getElementById(`user-row-${id}`)?.remove();
+      loadAdminStats();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  async function rejectUser(id, name) {
+    if (!confirm(`Are you sure you want to reject and remove registration for ${name}?`)) return;
+    try {
+      await apiFetch(`/users/${id}/reject`, { method: 'DELETE' });
+      toast(`User ${name} rejected.`, 'info');
+      document.getElementById(`user-row-${id}`)?.remove();
+      loadAdminStats();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  function escHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+</script>
+</body>
+</html>

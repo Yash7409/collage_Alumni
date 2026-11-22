@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register — College Connect</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <script>
+    (function() {
+      try {
+        const user = JSON.parse(localStorage.getItem('cc_user') || 'null');
+        const pref = (user && user.theme_preference) ? user.theme_preference : (localStorage.getItem('cc_theme') || 'system');
+        const isDark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    .auth-split {
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* Left panel */
+    .auth-left {
+      flex: 1;
+      background: linear-gradient(145deg, #0f172a 0%, #1e1b4b 40%, #4338ca 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 48px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .auth-left::before {
+      content: '';
+      position: absolute;
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(129,140,248,0.2) 0%, transparent 70%);
+      top: -100px; right: -100px;
+      border-radius: 50%;
+    }
+
+    .auth-left::after {
+      content: '';
+      position: absolute;
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, rgba(6,182,212,0.15) 0%, transparent 70%);
+      bottom: -80px; left: -80px;
+      border-radius: 50%;
+    }
+
+    .auth-left-content {
+      position: relative;
+      z-index: 1;
+      color: white;
+      max-width: 420px;
+    }
+
+    .auth-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 40px;
+    }
+
+    .auth-brand .logo-icon {
+      width: 48px; height: 48px;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem;
+      backdrop-filter: blur(10px);
+    }
+
+    .auth-brand span {
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .auth-tagline h1 {
+      font-size: 2.3rem;
+      font-weight: 800;
+      line-height: 1.25;
+      letter-spacing: -0.03em;
+      margin-bottom: 16px;
+    }
+
+    .auth-tagline h1 span {
+      background: linear-gradient(135deg, #a5b4fc, #67e8f9);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .auth-tagline p {
+      font-size: 0.95rem;
+      color: rgba(255,255,255,0.7);
+      line-height: 1.6;
+      margin-bottom: 32px;
+    }
+
+    .auth-features {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .auth-feature {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.9rem;
+      color: rgba(255,255,255,0.85);
+    }
+
+    .auth-feature .feat-icon {
+      width: 34px; height: 34px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    /* Right panel */
+    .auth-right {
+      width: 540px;
+      flex-shrink: 0;
+      background: var(--white);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 48px;
+      position: relative;
+      overflow-y: auto;
+    }
+
+    .auth-form-box {
+      width: 100%;
+      max-width: 440px;
+      animation: fadeSlideUp 0.35s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    .auth-form-title {
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+      color: var(--text-primary);
+    }
+
+    .auth-form-sub {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 960px) {
+      .auth-left { display: none; }
+      .auth-right { width: 100%; padding: 30px 20px; }
+    }
+  </style>
+</head>
+<body>
+<div id="toast-container" class="toast-container"></div>
+
+<div class="auth-split">
+  <!-- Left panel -->
+  <div class="auth-left">
+    <div class="auth-left-content">
+      <div class="auth-brand">
+        <div class="logo-icon">🎓</div>
+        <span>College Connect</span>
+      </div>
+      <div class="auth-tagline">
+        <h1>Join the private <span>student & alumni</span> network</h1>
+        <p>A closed ecosystem exclusively for your college. Gain direct access to referrals, senior guidance, mentorship, and opportunities.</p>
+      </div>
+      <div class="auth-features">
+        <div class="auth-feature">
+          <div class="feat-icon">⚡</div>
+          <span><strong>Fast Verification:</strong> Students with college email are instantly verified</span>
+        </div>
+        <div class="auth-feature">
+          <div class="feat-icon">🛡️</div>
+          <span><strong>Verified Alumni:</strong> Alumni profiles reviewed & confirmed by administration</span>
+        </div>
+        <div class="auth-feature">
+          <div class="feat-icon">🎯</div>
+          <span><strong>Career Acceleration:</strong> Direct job referrals from seniors in top companies</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="auth-right">
+    <button class="theme-toggle-btn auth-theme-toggle" id="theme-toggle-btn" onclick="toggleTheme()" title="Toggle Dark/Light Mode" aria-label="Toggle theme">
+      <span class="theme-icon-light" style="display:none;">☀️</span>
+      <span class="theme-icon-dark">🌙</span>
+    </button>
+    <div class="auth-form-box">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:24px;">
+        <div style="width:38px;height:38px;background:linear-gradient(135deg,var(--primary),#818cf8);border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;box-shadow:0 4px 12px rgba(91,82,240,0.3);">🎓</div>
+        <span style="font-weight:800;font-size:1.05rem;color:var(--primary);">College Connect</span>
+      </div>
+
+      <h2 class="auth-form-title">Create your account ✨</h2>
+      <p class="auth-form-sub">Sign up to connect with your college peers & seniors</p>
+
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Full Name</label>
+          <input class="form-input" id="name" type="text" placeholder="e.g. Arjun Sharma" autocomplete="name" />
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">College Email</label>
+          <input class="form-input" id="email" type="email" placeholder="you@college.edu" autocomplete="email" />
+          <div class="form-hint" style="font-size:0.78rem;margin-top:4px;">Students with @college.edu get instant verification. Alumni can use any email.</div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Password</label>
+          <input class="form-input" id="password" type="password" placeholder="Min 8 characters" autocomplete="new-password" />
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Role</label>
+            <select class="form-select" id="role">
+              <option value="pre_final">Pre-Final Year</option>
+              <option value="final">Final Year</option>
+              <option value="recent_grad">Recent Grad (0-2y)</option>
+              <option value="alumni">Alumni (2+y)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Batch Year</label>
+            <input class="form-input" id="batch_year" type="number" placeholder="e.g. 2025" min="1990" max="2035" />
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Branch / Department</label>
+          <input class="form-input" id="branch" type="text" placeholder="e.g. Computer Science Engineering" />
+        </div>
+      </div>
+
+      <div id="reg-error" style="background:#fff1f2;border:1px solid #fecdd3;color:var(--danger);font-size:0.85rem;padding:10px 14px;border-radius:9px;margin-top:14px;display:none;"></div>
+      <div id="reg-success" style="background:#ecfdf5;border:1px solid #a7f3d0;color:var(--success);font-size:0.88rem;padding:12px 14px;border-radius:9px;margin-top:14px;display:none;font-weight:500;"></div>
+
+      <button class="btn btn-primary btn-lg" style="width:100%;margin-top:20px;" onclick="register()" id="btn-reg">
+        Create Account →
+      </button>
+
+      <p style="text-align:center;margin-top:20px;font-size:0.88rem;color:var(--text-muted);">
+        Already have an account?
+        <a href="login.html" style="font-weight:700;">Sign in →</a>
+      </p>
+    </div>
+  </div>
+</div>
+
+<script src="../js/utils.js"></script>
+<script>
+  if (getToken()) window.location.href = '/index.html';
+
+  async function register() {
+    const name = document.getElementById('name').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const role = document.getElementById('role').value;
+    const batch_year = parseInt(document.getElementById('batch_year').value);
+    const branch = document.getElementById('branch').value.trim();
+    const errEl = document.getElementById('reg-error');
+    const succEl = document.getElementById('reg-success');
+    const btn = document.getElementById('btn-reg');
+
+    errEl.style.display = 'none';
+    succEl.style.display = 'none';
+
+    if (!name || !email || !password || !role || !batch_year || !branch) {
+      errEl.textContent = '⚠️ All fields are required';
+      errEl.style.display = 'block';
+      return;
+    }
+    if (password.length < 8) {
+      errEl.textContent = '⚠️ Password must be at least 8 characters';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Creating account...';
+    try {
+      const data = await apiFetch('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ name, email, password, role, batch_year, branch })
+      });
+
+      if (data.user && data.user.is_verified) {
+        setAuth(data.token, data.user);
+        window.location.href = '/index.html';
+      } else {
+        succEl.innerHTML = '🎉 <strong>Account created!</strong><br/>Awaiting admin approval. You will receive access as soon as your college status is verified.';
+        succEl.style.display = 'block';
+        btn.textContent = 'Awaiting Approval';
+      }
+    } catch (e) {
+      errEl.textContent = '⚠️ ' + e.message;
+      errEl.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = 'Create Account →';
+    }
+  }
+</script>
+</body>
+</html>

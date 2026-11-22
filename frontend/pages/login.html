@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — College Connect</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <script>
+    (function() {
+      try {
+        const user = JSON.parse(localStorage.getItem('cc_user') || 'null');
+        const pref = (user && user.theme_preference) ? user.theme_preference : (localStorage.getItem('cc_theme') || 'system');
+        const isDark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    .auth-split {
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* Left panel */
+    .auth-left {
+      flex: 1;
+      background: linear-gradient(145deg, #0f172a 0%, #1e1b4b 40%, #4338ca 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 48px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .auth-left::before {
+      content: '';
+      position: absolute;
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(129,140,248,0.2) 0%, transparent 70%);
+      top: -100px; right: -100px;
+      border-radius: 50%;
+    }
+
+    .auth-left::after {
+      content: '';
+      position: absolute;
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, rgba(6,182,212,0.15) 0%, transparent 70%);
+      bottom: -80px; left: -80px;
+      border-radius: 50%;
+    }
+
+    .auth-left-content {
+      position: relative;
+      z-index: 1;
+      color: white;
+      max-width: 380px;
+    }
+
+    .auth-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 52px;
+    }
+
+    .auth-brand .logo-icon {
+      width: 48px; height: 48px;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem;
+      backdrop-filter: blur(10px);
+    }
+
+    .auth-brand span {
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .auth-tagline h1 {
+      font-size: 2.4rem;
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.03em;
+      margin-bottom: 16px;
+    }
+
+    .auth-tagline h1 span {
+      background: linear-gradient(135deg, #a5b4fc, #67e8f9);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .auth-tagline p {
+      font-size: 1rem;
+      color: rgba(255,255,255,0.65);
+      line-height: 1.6;
+      margin-bottom: 36px;
+    }
+
+    .auth-features {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .auth-feature {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.9rem;
+      color: rgba(255,255,255,0.8);
+    }
+
+    .auth-feature .feat-icon {
+      width: 34px; height: 34px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    /* Right panel */
+    .auth-right {
+      width: 480px;
+      flex-shrink: 0;
+      background: var(--white);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+      position: relative;
+    }
+
+    .auth-form-box {
+      width: 100%;
+      max-width: 380px;
+      animation: fadeSlideUp 0.35s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    .auth-form-title {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+      color: var(--text-primary);
+    }
+
+    .auth-form-sub {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      margin-bottom: 30px;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 20px 0;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    @media (max-width: 900px) {
+      .auth-left { display: none; }
+      .auth-right { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+<div id="toast-container" class="toast-container"></div>
+
+<div class="auth-split">
+  <!-- Left: Branding -->
+  <div class="auth-left">
+    <div class="auth-left-content">
+      <div class="auth-brand">
+        <div class="logo-icon">🎓</div>
+        <span>College Connect</span>
+      </div>
+      <div class="auth-tagline">
+        <h1>Your college network, <span>reimagined</span></h1>
+        <p>Connect with students and alumni from your college. Get referrals, find mentors, and grow your career together.</p>
+      </div>
+      <div class="auth-features">
+        <div class="auth-feature">
+          <div class="feat-icon">🔐</div>
+          <span>Verified college-only community</span>
+        </div>
+        <div class="auth-feature">
+          <div class="feat-icon">📣</div>
+          <span>Exclusive referral opportunities</span>
+        </div>
+        <div class="auth-feature">
+          <div class="feat-icon">🤝</div>
+          <span>1-on-1 mentorship from alumni</span>
+        </div>
+        <div class="auth-feature">
+          <div class="feat-icon">💬</div>
+          <span>Direct messaging with seniors</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Login Form -->
+  <div class="auth-right">
+    <button class="theme-toggle-btn auth-theme-toggle" id="theme-toggle-btn" onclick="toggleTheme()" title="Toggle Dark/Light Mode" aria-label="Toggle theme">
+      <span class="theme-icon-light" style="display:none;">☀️</span>
+      <span class="theme-icon-dark">🌙</span>
+    </button>
+    <div class="auth-form-box">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:32px;">
+        <div style="width:38px;height:38px;background:linear-gradient(135deg,var(--primary),#818cf8);border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;box-shadow:0 4px 12px rgba(91,82,240,0.3);">🎓</div>
+        <span style="font-weight:800;font-size:1.05rem;color:var(--primary);">College Connect</span>
+      </div>
+
+      <h2 class="auth-form-title">Welcome back 👋</h2>
+      <p class="auth-form-sub">Sign in to your college network</p>
+
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input class="form-input" id="email" type="email" placeholder="you@college.edu" autocomplete="email" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="form-input" id="password" type="password" placeholder="••••••••" autocomplete="current-password"
+               onkeydown="if(event.key==='Enter')login()" />
+      </div>
+
+      <div id="login-error" style="background:#fff1f2;border:1px solid #fecdd3;color:var(--danger);font-size:0.85rem;padding:10px 14px;border-radius:9px;margin-bottom:14px;display:none;"></div>
+
+      <button class="btn btn-primary btn-lg" style="width:100%;margin-bottom:18px;" onclick="login()" id="btn-login">
+        Sign In →
+      </button>
+
+      <div class="divider">or</div>
+
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:18px;">
+        <p style="font-size:0.82rem;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">🧪 Quick test logins</p>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <button onclick="quickLogin('test@college.edu')" style="text-align:left;background:none;border:none;cursor:pointer;font-size:0.82rem;color:var(--primary);padding:2px 0;font-family:var(--font);">
+            👨‍🎓 Final Year Student — test@college.edu
+          </button>
+          <button onclick="quickLogin('priya@gmail.com')" style="text-align:left;background:none;border:none;cursor:pointer;font-size:0.82rem;color:var(--primary);padding:2px 0;font-family:var(--font);">
+            👩‍💼 Alumni @ Microsoft — priya@gmail.com
+          </button>
+          <button onclick="quickLogin('arjun@college.edu')" style="text-align:left;background:none;border:none;cursor:pointer;font-size:0.82rem;color:var(--primary);padding:2px 0;font-family:var(--font);">
+            🧑‍🎓 Pre-Final Student — arjun@college.edu
+          </button>
+        </div>
+      </div>
+
+      <p style="text-align:center;font-size:0.88rem;color:var(--text-muted);">
+        New to College Connect? <a href="register.html" style="font-weight:700;">Create account →</a>
+      </p>
+    </div>
+  </div>
+</div>
+
+<script src="../js/utils.js"></script>
+<script>
+  if (getToken()) window.location.href = '/index.html';
+
+  function quickLogin(email) {
+    document.getElementById('email').value = email;
+    document.getElementById('password').value = 'test1234';
+    login();
+  }
+
+  async function login() {
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const errEl = document.getElementById('login-error');
+    const btn = document.getElementById('btn-login');
+
+    errEl.style.display = 'none';
+    if (!email || !password) {
+      errEl.textContent = '⚠️ Please enter your email and password';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Signing in...';
+    try {
+      const data = await apiFetch('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+      setAuth(data.token, data.user);
+      window.location.href = '/index.html';
+    } catch (e) {
+      errEl.textContent = '⚠️ ' + e.message;
+      errEl.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = 'Sign In →';
+    }
+  }
+</script>
+</body>
+</html>
