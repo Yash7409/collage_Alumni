@@ -18,76 +18,42 @@ function buildDefaultResumeData(user) {
   return {
     personal: {
       fullName: user.name || '',
-      headline: user.current_role ? `${user.current_role} | ${user.branch || 'Student'}` : `${user.branch || 'Engineering'} Student`,
+      headline: user.current_role
+        ? `${user.current_role}`
+        : (user.branch ? `${user.branch} Student` : 'Student'),
       email: user.email || '',
       phone: '',
-      location: 'Bengaluru, India',
+      location: '',
       linkedin: user.linkedin_url || '',
       github: user.github_url || '',
       portfolio: ''
     },
-    summary: user.bio || 'Motivated software engineering student with strong computer science fundamentals, hands-on experience in full-stack development and data structures. Eager to solve challenging problems and contribute to scalable products.',
-    education: [
+    summary: user.bio || '',
+    education: (user.branch || user.batch_year) ? [
       {
-        institution: 'University Institute of Engineering & Technology',
-        degree: `Bachelor of Technology in ${user.branch || 'Computer Science'}`,
-        batchYear: user.batch_year ? `${user.batch_year - 4} - ${user.batch_year}` : '2022 - 2026',
-        cgpaOrPercentage: '8.4 / 10 CGPA'
+        institution: '',
+        degree: user.branch ? `B.Tech in ${user.branch}` : '',
+        batchYear: user.batch_year ? `Batch of ${user.batch_year}` : '',
+        cgpaOrPercentage: ''
       }
-    ],
+    ] : [],
     experience: user.current_company ? [
       {
         company: user.current_company,
-        role: user.current_role || 'Software Engineering Intern',
-        duration: 'June 2025 - Present',
-        location: 'Bengaluru / Hybrid',
-        bulletPoints: [
-          'Engineered backend REST APIs with Node.js and SQLite, improving data retrieval efficiency by 25%.',
-          'Collaborated with senior engineers on architecture review, testing, and CI/CD automated deployments.'
-        ]
+        role: user.current_role || '',
+        duration: '',
+        location: '',
+        bulletPoints: []
       }
-    ] : [
-      {
-        company: 'Tech Innovators Inc.',
-        role: 'Software Development Intern',
-        duration: 'June 2025 - Aug 2025',
-        location: 'Bengaluru / Remote',
-        bulletPoints: [
-          'Built responsive user interface components with modern JavaScript and CSS, serving 1,000+ daily active users.',
-          'Integrated authentication middlewares and optimized SQL queries to reduce latency by 30%.'
-        ]
-      }
-    ],
-    projects: [
-      {
-        title: 'College Connect — Alumni & Student Collaboration Platform',
-        techStack: 'Node.js, Express, SQLite, Vanilla JS, CSS3, REST APIs',
-        link: 'https://github.com/example/college-connect',
-        bulletPoints: [
-          'Designed and developed a complete campus networking platform with job tracker, mentorship, and group communities.',
-          'Implemented secure JWT-based authentication with bcrypt hashing, rate limiting, and role-based access control.'
-        ]
-      },
-      {
-        title: 'Algorithmic Problem Solver & Analytics Dashboard',
-        techStack: 'Python, Flask, Chart.js, Docker',
-        link: 'https://github.com/example/algo-solver',
-        bulletPoints: [
-          'Created automated performance benchmarking tool for Graph and Tree algorithms handling 100K+ inputs.',
-          'Visualized time complexity comparisons and runtime distributions using interactive charts.'
-        ]
-      }
-    ],
+    ] : [],
+    projects: [],
     skills: {
-      languages: 'C++, Python, JavaScript (ES6+), SQL, HTML5, CSS3',
-      frameworks: 'Node.js, Express, React, TailwindCSS',
-      developerTools: 'Git, GitHub, VS Code, Postman, Linux CLI, Docker',
-      coreFundamentals: 'Data Structures & Algorithms, Object-Oriented Programming, DBMS, Computer Networks, Operating Systems'
+      languages: parsedSkills.join(', '),
+      frameworks: '',
+      developerTools: '',
+      coreFundamentals: ''
     },
-    certifications: [
-      'Problem Solving (Intermediate) — HackerRank',
-      'Postman API Fundamentals Student Expert'
-    ]
+    certifications: []
   };
 }
 
@@ -110,7 +76,7 @@ router.get('/default', auth, (req, res) => {
 
   const defaultData = buildDefaultResumeData(user);
   res.json({
-    title: `${user.name.split(' ')[0]}'s Standard SDE Resume`,
+    title: `${user.name.split(' ')[0]}'s Resume`,
     template: 'modern_ats',
     data: defaultData
   });
