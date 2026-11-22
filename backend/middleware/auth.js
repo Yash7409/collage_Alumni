@@ -21,6 +21,21 @@ function authMiddleware(req, res, next) {
   }
 }
 
+function optionalToken(req, res, next) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return next();
+  }
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.user = decoded;
+  } catch (err) {
+    // Ignore invalid optional token
+  }
+  next();
+}
+
 // ── Role-based authorization ──
 function requireRole(...roles) {
   return (req, res, next) => {
@@ -33,4 +48,6 @@ function requireRole(...roles) {
 }
 
 module.exports = authMiddleware;
+module.exports.verifyToken = authMiddleware;
+module.exports.optionalToken = optionalToken;
 module.exports.requireRole = requireRole;

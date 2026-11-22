@@ -2,8 +2,10 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const fs = require('fs');
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
+const { connectMongo, mongoose } = require('./db/mongo');
 
 // ══════════════════════════════════════════
 //  SECURITY: Fail-fast on missing secrets
@@ -17,16 +19,45 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
 // Auto-initialize SQLite schema on first run
 require('./db/init');
 
+// Initialize MongoDB layer (Atlas / Local / Embedded MongoMemoryServer)
+connectMongo().then(() => {
+  console.log('📦 MongoDB layer active and synchronized.');
+}).catch(err => {
+  console.warn('MongoDB initialization notice:', err.message);
+});
+
 const app = express();
 
-// ── Security Headers (helmet) ──
+// ── Security Headers (helmet with CSP) ──
 app.use(helmet({
-  contentSecurityPolicy: false, // Disabled so our inline scripts work in dev
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+      imgSrc: ["'self'", "data:", "blob:", "https:", "http:"],
+      connectSrc: ["'self'", "http://localhost:*", "http://127.0.0.1:*", "https://remoteok.com", "https://www.arbeitnow.com"]
+    }
+  },
   crossOriginEmbedderPolicy: false
 }));
 
-// ── CORS ──
-app.use(cors({ origin: '*' }));
+// ── CORS: Restricted & Configurable ──
+const allowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(',').map(s => s.trim())
+  : ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5173', 'http://127.0.0.1:5173'];
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin) || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:')) {
+      return callback(null, true);
+    }
+    return callback(new Error('Blocked by CORS policy'));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+}));
 
 // ── Body parsing ──
 app.use(express.json({ limit: '1mb' }));
@@ -58,6 +89,10 @@ const apiLimiter = rateLimit({
 });
 
 // ── Static frontend & uploads ──
+const clientDist = path.join(__dirname, '../client/dist');
+if (fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+}
 app.use(express.static(path.join(__dirname, '../frontend')));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
@@ -79,9 +114,15 @@ app.use('/api/tracker', require('./routes/tracker'));
 app.use('/api/groups', require('./routes/groups'));
 app.use('/api/resumes', require('./routes/resumes'));
 app.use('/api/search', require('./routes/search'));
+app.use('/api/career', require('./routes/career'));
 
 // ── Health check ──
-app.get('/api/health', (req, res) => res.json({ status: 'ok', db: 'sqlite', time: new Date() }));
+app.get('/api/health', (req, res) => res.json({
+  status: 'ok',
+  db: 'sqlite',
+  mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'initializing',
+  time: new Date()
+}));
 
 // ── 404 for unhandled API routes ──
 app.all('/api/*', (req, res) => {
@@ -90,6 +131,10 @@ app.all('/api/*', (req, res) => {
 
 // ── Catch-all: serve frontend SPA ──
 app.get('*', (req, res) => {
+  const clientIndex = path.join(__dirname, '../client/dist/index.html');
+  if (fs.existsSync(clientIndex)) {
+    return res.sendFile(clientIndex);
+  }
   res.sendFile(path.join(__dirname, '../frontend/index.html'));
 });
 
@@ -97,9 +142,14 @@ app.get('*', (req, res) => {
 app.use(require('./middleware/errorHandler'));
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`\n🎓 College Connect is running!`);
-  console.log(`   Open:    http://localhost:${PORT}`);
-  console.log(`   Mode:    ${process.env.NODE_ENV || 'development'}`);
-  console.log(`   Security: ✅ Helmet, Rate Limiting, JWT Validation\n`);
-});
+let serverInstance = null;
+if (require.main === module) {
+  serverInstance = app.listen(PORT, () => {
+    console.log(`\n🎓 College Connect is running!`);
+    console.log(`   Open:    http://localhost:${PORT}`);
+    console.log(`   Mode:    ${process.env.NODE_ENV || 'development'}`);
+    console.log(`   Security: ✅ Helmet, Rate Limiting, JWT Validation\n`);
+  });
+}
+
+module.exports = app;

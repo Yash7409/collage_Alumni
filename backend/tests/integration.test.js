@@ -6,9 +6,11 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const app = require('../server');
 
-const BASE_URL = process.env.TEST_API_URL || 'http://localhost:3000/api';
-const UPLOADS_BASE = 'http://localhost:3000';
+let testServer = null;
+let BASE_URL = process.env.TEST_API_URL || '';
+let UPLOADS_BASE = '';
 
 let studentToken = '';
 let studentUser = null;
@@ -27,7 +29,7 @@ async function test(name, fn) {
     console.log('✅ PASS');
   } catch (err) {
     console.log('❌ FAIL');
-    console.error(`     Error: ${err.message}`);
+    console.error(`     Error: ${err.message}`, err.cause || '');
     if (err.stack) {
       console.error(err.stack.split('\n').slice(1, 4).join('\n'));
     }
@@ -36,6 +38,17 @@ async function test(name, fn) {
 
 async function run() {
   console.log('\n🚀 Starting College Connect Integration Test Suite\n');
+
+  if (!BASE_URL) {
+    await new Promise((resolve) => {
+      testServer = app.listen(0, '127.0.0.1', () => {
+        const port = testServer.address().port;
+        BASE_URL = `http://127.0.0.1:${port}/api`;
+        UPLOADS_BASE = `http://127.0.0.1:${port}`;
+        resolve();
+      });
+    });
+  }
 
   // 1. Health & Server Check
   await test('GET /api/health should return ok and db info', async () => {
@@ -247,7 +260,93 @@ async function run() {
     assert.strictEqual(typeof data.count, 'number');
   });
 
+  // 8. Career Hub (Genuine Jobs, Internships, Verified Courses)
+  let firstOpportunityId = '';
+  await test('GET /api/career/opportunities should return genuine opportunities', async () => {
+    const res = await fetch(`${BASE_URL}/career/opportunities?limit=5`);
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.ok(Array.isArray(data.opportunities));
+    assert.ok(data.opportunities.length > 0, 'Should return at least 1 opportunity');
+    assert.ok(data.total >= data.opportunities.length);
+    firstOpportunityId = data.opportunities[0].id;
+    assert.ok(data.opportunities[0].title);
+    assert.ok(data.opportunities[0].company);
+    assert.ok(data.opportunities[0].apply_url);
+    assert.ok(data.opportunities[0].source_name);
+  });
+
+  await test('GET /api/career/stats should return career metrics', async () => {
+    const res = await fetch(`${BASE_URL}/career/stats`);
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.ok(typeof data.total === 'number');
+    assert.ok(typeof data.jobs === 'number');
+    assert.ok(typeof data.internships === 'number');
+    assert.ok(typeof data.courses === 'number');
+  });
+
+  await test('POST /api/career/opportunities/:id/bookmark should toggle bookmark', async () => {
+    assert.ok(firstOpportunityId, 'Must have opportunity ID');
+    const res = await fetch(`${BASE_URL}/career/opportunities/${firstOpportunityId}/bookmark`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${studentToken}` }
+    });
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.strictEqual(typeof data.bookmarked, 'boolean');
+    assert.strictEqual(data.bookmarked, true);
+  });
+
+  await test('GET /api/career/bookmarks should return bookmarked item', async () => {
+    const res = await fetch(`${BASE_URL}/career/bookmarks`, {
+      headers: { Authorization: `Bearer ${studentToken}` }
+    });
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.ok(Array.isArray(data.bookmarks));
+    assert.ok(data.bookmarks.some(b => b.id === firstOpportunityId));
+  });
+
+  await test('POST /api/career/opportunities/:id/track should add to Application Tracker', async () => {
+    const res = await fetch(`${BASE_URL}/career/opportunities/${firstOpportunityId}/track`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${studentToken}`
+      },
+      body: JSON.stringify({ notes: 'Tracked during automated test' })
+    });
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.strictEqual(data.success, true);
+    assert.ok(data.application_id);
+
+    // Verify it appeared in /api/tracker
+    const trackerRes = await fetch(`${BASE_URL}/tracker`, {
+      headers: { Authorization: `Bearer ${studentToken}` }
+    });
+    const trackerData = await trackerRes.json();
+    assert.ok(Array.isArray(trackerData));
+    assert.ok(trackerData.some(a => a.id === data.application_id));
+  });
+
+  await test('GET /api/career/recommendations should return scored personalized opportunities', async () => {
+    const res = await fetch(`${BASE_URL}/career/recommendations`, {
+      headers: { Authorization: `Bearer ${studentToken}` }
+    });
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.ok(Array.isArray(data.recommendations));
+    if (data.recommendations.length > 0) {
+      assert.ok(typeof data.recommendations[0].match_score === 'number');
+    }
+  });
+
   // Summary
+  if (testServer) {
+    testServer.close();
+  }
   console.log(`\n========================================`);
   console.log(`📊 Test Results: ${passedTests}/${totalTests} Passed (${Math.round((passedTests / totalTests) * 100)}%)`);
   console.log(`========================================\n`);

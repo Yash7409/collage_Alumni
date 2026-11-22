@@ -51,6 +51,10 @@
       <button class="nav-item" data-page="page-referrals" onclick="showPage('page-referrals')">
         <span class="nav-icon">📣</span> Referrals
       </button>
+      <button class="nav-item" data-page="page-career" onclick="showPage('page-career')">
+        <span class="nav-icon">💼</span> Career Hub
+        <span class="badge" style="margin-left:auto;font-size:0.68rem;padding:2px 6px;background:rgba(16,185,129,0.15);color:#10b981;font-weight:700;border-radius:10px;">Live</span>
+      </button>
       <button class="nav-item" data-page="page-mentorship" onclick="showPage('page-mentorship')">
         <span class="nav-icon">🤝</span> Mentorship
       </button>
@@ -258,6 +262,92 @@
         </div>
         <div class="page-body-full" id="group-detail-content">
           <div class="loading-overlay"><div class="spinner"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ LIVE CAREER HUB PAGE ═══ -->
+    <div class="page" id="page-career">
+      <div class="page-header" style="flex-wrap:wrap;gap:12px;">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <h2>💼 Career Hub</h2>
+            <span class="badge" style="background:rgba(16,185,129,0.15);color:#10b981;font-weight:700;font-size:0.75rem;padding:3px 8px;border-radius:12px;">Live & Verified</span>
+          </div>
+          <span style="font-size:0.82rem;color:var(--text-muted);">Real-time genuine Jobs, Internships, and University Courses aggregated from official APIs</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="btn btn-secondary btn-sm" id="btn-career-sync" onclick="syncCareerHub()" style="display:flex;align-items:center;gap:6px;">
+            <span id="career-sync-icon">🔄</span> Refresh Live Listings
+          </button>
+        </div>
+      </div>
+
+      <div class="page-body-full">
+        <!-- Live Career Stats -->
+        <div class="stats-row" style="margin-bottom:16px;">
+          <div class="stat-card" style="border-left:3px solid #6366f1;">
+            <div class="stat-value" id="cstat-total" style="color:#6366f1;">-</div>
+            <div class="stat-label">🌐 Total Active</div>
+          </div>
+          <div class="stat-card" style="border-left:3px solid #0ea5e9;">
+            <div class="stat-value" id="cstat-jobs" style="color:#0ea5e9;">-</div>
+            <div class="stat-label">💼 Tech Jobs</div>
+          </div>
+          <div class="stat-card" style="border-left:3px solid #10b981;">
+            <div class="stat-value" id="cstat-internships" style="color:#10b981;">-</div>
+            <div class="stat-label">🚀 Internships</div>
+          </div>
+          <div class="stat-card" style="border-left:3px solid #f59e0b;">
+            <div class="stat-value" id="cstat-courses" style="color:#d97706;">-</div>
+            <div class="stat-label">🎓 Verified Courses</div>
+          </div>
+          <div class="stat-card" style="border-left:3px solid #8b5cf6;">
+            <div class="stat-value" id="cstat-remote" style="color:#7c3aed;">-</div>
+            <div class="stat-label">🏠 Remote Roles</div>
+          </div>
+        </div>
+
+        <!-- Filter & Search Controls -->
+        <div class="card" style="margin-bottom:16px;padding:14px 18px;">
+          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+            <div style="flex:1;min-width:240px;position:relative;">
+              <input type="text" id="career-search-input" class="form-input" placeholder="🔍 Search by role, company, or skills (e.g. React, Python, Remote)..." oninput="onCareerSearchInput()" style="padding-left:12px;height:38px;font-size:0.88rem;" />
+            </div>
+
+            <!-- View Tabs -->
+            <div class="view-switch-group" style="display:flex;background:var(--bg-dark);padding:3px;border-radius:var(--radius-sm);border:1px solid var(--border);">
+              <button class="btn btn-sm btn-primary" id="btn-career-tab-all" onclick="switchCareerTab('all')" style="padding:4px 12px;font-size:0.8rem;">Explore All</button>
+              <button class="btn btn-sm btn-ghost" id="btn-career-tab-recommended" onclick="switchCareerTab('recommended')" style="padding:4px 12px;font-size:0.8rem;">✨ For You</button>
+              <button class="btn btn-sm btn-ghost" id="btn-career-tab-bookmarks" onclick="switchCareerTab('bookmarks')" style="padding:4px 12px;font-size:0.8rem;">🔖 Saved</button>
+            </div>
+          </div>
+
+          <!-- Filter Pills (Type & Work Mode) -->
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:10px;border-top:1px solid var(--border);">
+            <span style="font-size:0.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;">Type:</span>
+            <button class="filter-chip active" data-career-type="all" onclick="setCareerTypeFilter('all')">All</button>
+            <button class="filter-chip" data-career-type="job" onclick="setCareerTypeFilter('job')">💼 Jobs</button>
+            <button class="filter-chip" data-career-type="internship" onclick="setCareerTypeFilter('internship')">🚀 Internships</button>
+            <button class="filter-chip" data-career-type="course" onclick="setCareerTypeFilter('course')">🎓 Courses</button>
+
+            <span style="font-size:0.75rem;font-weight:600;color:var(--text-muted);margin-left:12px;text-transform:uppercase;letter-spacing:0.04em;">Mode:</span>
+            <button class="filter-chip active" data-career-mode="all" onclick="setCareerModeFilter('all')">All</button>
+            <button class="filter-chip" data-career-mode="remote" onclick="setCareerModeFilter('remote')">🌐 Remote</button>
+            <button class="filter-chip" data-career-mode="hybrid" onclick="setCareerModeFilter('hybrid')">🏢 Hybrid/Onsite</button>
+          </div>
+        </div>
+
+        <!-- Opportunities Grid Container -->
+        <div id="career-grid" class="career-grid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(320px, 1fr));gap:16px;">
+          <div class="loading-overlay"><div class="spinner"></div></div>
+        </div>
+
+        <!-- Career Pagination -->
+        <div id="career-pagination" style="display:none;justify-content:center;margin-top:24px;gap:8px;">
+          <button class="btn btn-secondary btn-sm" id="btn-career-prev" onclick="changeCareerPage(-1)">← Previous</button>
+          <span id="career-page-info" style="font-size:0.85rem;color:var(--text-muted);align-self:center;">Page 1</span>
+          <button class="btn btn-secondary btn-sm" id="btn-career-next" onclick="changeCareerPage(1)">Next →</button>
         </div>
       </div>
     </div>
@@ -1068,17 +1158,41 @@
   </div>
 </div>
 
+<!-- Career Hub Opportunity Detail Modal -->
+<div class="modal-overlay hidden" id="modal-career-detail" onclick="if(event.target===this)closeModal('modal-career-detail')">
+  <div class="modal" style="max-width:620px;">
+    <div class="modal-header">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="modal-title" id="career-modal-title">Opportunity Details</span>
+        <span id="career-modal-badge"></span>
+      </div>
+      <button class="modal-close" onclick="closeModal('modal-career-detail')">×</button>
+    </div>
+    <div id="career-modal-body" style="padding:4px 0 16px 0;">
+      <div class="loading-overlay"><div class="spinner"></div></div>
+    </div>
+    <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;">
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-secondary btn-sm" id="btn-career-modal-bookmark" onclick="toggleModalCareerBookmark()">🔖 Bookmark</button>
+        <button class="btn btn-secondary btn-sm" id="btn-career-modal-track" onclick="trackModalCareerApp()">🎯 Add to Tracker</button>
+      </div>
+      <a id="btn-career-modal-apply" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Official Apply Link ↗</a>
+    </div>
+  </div>
+</div>
+
 <!-- ═══ GLOBAL SEARCH MODAL ═══ -->
 <div class="modal-overlay hidden" id="modal-global-search" onclick="if(event.target===this)closeGlobalSearch()">
   <div class="modal global-search-modal" role="dialog" aria-modal="true" aria-label="Global Search">
     <div class="global-search-header">
       <span style="font-size:1.15rem;color:var(--text-muted);">🔍</span>
-      <input type="text" class="global-search-input" id="global-search-query" placeholder="Search people, posts, referrals, resources, groups..." oninput="onGlobalSearchInput()" autocomplete="off" />
+      <input type="text" class="global-search-input" id="global-search-query" placeholder="Search people, posts, referrals, resources, groups, jobs..." oninput="onGlobalSearchInput()" autocomplete="off" />
       <button class="btn btn-ghost btn-sm" onclick="closeGlobalSearch()" style="padding:4px 8px;font-size:1.1rem;color:var(--text-muted);" aria-label="Close search">✕</button>
     </div>
     <div class="global-search-tabs">
       <button class="global-search-tab active" data-cat="all" onclick="setSearchCategory('all')">All</button>
       <button class="global-search-tab" data-cat="users" onclick="setSearchCategory('users')">👥 People</button>
+      <button class="global-search-tab" data-cat="opportunities" onclick="setSearchCategory('opportunities')">💼 Jobs & Courses</button>
       <button class="global-search-tab" data-cat="posts" onclick="setSearchCategory('posts')">📝 Posts</button>
       <button class="global-search-tab" data-cat="referrals" onclick="setSearchCategory('referrals')">💼 Referrals</button>
       <button class="global-search-tab" data-cat="resources" onclick="setSearchCategory('resources')">📎 Resources</button>

@@ -204,7 +204,41 @@ db.exec(`
     updated_at TEXT DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS opportunities (
+    id TEXT PRIMARY KEY,
+    external_id TEXT UNIQUE NOT NULL,
+    title TEXT NOT NULL,
+    company TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('job', 'internship', 'course')),
+    work_mode TEXT DEFAULT 'remote' CHECK (work_mode IN ('remote', 'onsite', 'hybrid')),
+    location TEXT DEFAULT 'Worldwide / Remote',
+    salary_or_stipend TEXT DEFAULT 'Competitive',
+    eligibility TEXT DEFAULT 'Open to eligible college students & graduates',
+    required_skills TEXT DEFAULT '[]',
+    description TEXT,
+    source_name TEXT NOT NULL,
+    source_url TEXT,
+    apply_url TEXT NOT NULL,
+    deadline TEXT DEFAULT 'Rolling Applications',
+    posted_at TEXT DEFAULT (datetime('now')),
+    is_active INTEGER DEFAULT 1,
+    tags TEXT DEFAULT '[]',
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS bookmarks (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    opportunity_id TEXT NOT NULL REFERENCES opportunities(id) ON DELETE CASCADE,
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(user_id, opportunity_id)
+  );
+
   -- ── Performance Indexes ──
+  CREATE INDEX IF NOT EXISTS idx_opportunities_type_active ON opportunities(type, is_active);
+  CREATE INDEX IF NOT EXISTS idx_opportunities_work_mode ON opportunities(work_mode);
+  CREATE INDEX IF NOT EXISTS idx_bookmarks_user ON bookmarks(user_id);
   CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
   CREATE INDEX IF NOT EXISTS idx_users_role_verified ON users(role, is_verified);
   CREATE INDEX IF NOT EXISTS idx_posts_created ON posts(created_at DESC);

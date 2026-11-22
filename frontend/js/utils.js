@@ -1,5 +1,7 @@
 // ── API Base ──
-const API = 'http://localhost:3000/api';
+const API = (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file:'))
+  ? window.location.origin + '/api'
+  : 'http://localhost:3000/api';
 
 // ── Token helpers ──
 const getToken = () => localStorage.getItem('cc_token');
@@ -83,6 +85,17 @@ function stringToColor(str) {
   return colors[Math.abs(hash) % colors.length];
 }
 
+// ── HTML Sanitization / XSS Prevention ──
+function escapeHtml(str) {
+  if (!str && str !== 0) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 // ── Role badge ──
 function roleBadge(role) {
   const labels = { pre_final: 'Pre-Final', final: 'Final Year', recent_grad: 'Recent Grad', alumni: 'Alumni', admin: 'Admin' };
@@ -129,6 +142,7 @@ function showPage(pageId) {
   if (pageId === 'page-feed') loadFeed();
   if (pageId === 'page-directory') loadDirectory();
   if (pageId === 'page-referrals') loadReferrals();
+  if (pageId === 'page-career') loadCareerHub();
   if (pageId === 'page-mentorship') loadMentorship();
   if (pageId === 'page-resources') loadResources();
   if (pageId === 'page-groups') loadGroups();

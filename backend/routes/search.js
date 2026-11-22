@@ -17,7 +17,8 @@ router.get('/', auth, (req, res) => {
         posts: [],
         referrals: [],
         resources: [],
-        groups: []
+        groups: [],
+        opportunities: []
       },
       total: 0
     });
@@ -29,7 +30,8 @@ router.get('/', auth, (req, res) => {
     posts: [],
     referrals: [],
     resources: [],
-    groups: []
+    groups: [],
+    opportunities: []
   };
 
   // 1. Users
@@ -102,7 +104,23 @@ router.get('/', auth, (req, res) => {
     `).all(like, like, like);
   }
 
-  const total = results.users.length + results.posts.length + results.referrals.length + results.resources.length + results.groups.length;
+  // 6. Career Hub Opportunities (Jobs, Internships, Verified Courses)
+  if (['all', 'opportunities'].includes(category)) {
+    results.opportunities = db.prepare(`
+      SELECT id, title, company, type, work_mode, location, salary_or_stipend, source_name, apply_url, required_skills
+      FROM opportunities
+      WHERE is_active = 1 AND (
+        title LIKE ? OR company LIKE ? OR description LIKE ? OR required_skills LIKE ?
+      )
+      ORDER BY created_at DESC
+      LIMIT 10
+    `).all(like, like, like, like).map(o => ({
+      ...o,
+      required_skills: JSON.parse(o.required_skills || '[]')
+    }));
+  }
+
+  const total = results.users.length + results.posts.length + results.referrals.length + results.resources.length + results.groups.length + results.opportunities.length;
 
   res.json({
     query,

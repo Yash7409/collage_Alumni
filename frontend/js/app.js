@@ -2999,11 +2999,416 @@ async function executeGlobalSearch() {
       `).join('');
     }
 
+    // 6. Career Hub Opportunities (Jobs, Internships, Verified Courses)
+    if (results.opportunities && results.opportunities.length) {
+      html += `<div class="search-section-header">Career Hub Opportunities (${results.opportunities.length})</div>`;
+      html += results.opportunities.map(o => `
+        <div class="search-result-item" onclick="closeGlobalSearch(); showPage('page-career'); openCareerDetailModal('${o.id}')">
+          <div class="search-result-icon" style="background:rgba(16,185,129,0.15);color:#10b981;">${o.type === 'course' ? '🎓' : (o.type === 'internship' ? '🚀' : '💼')}</div>
+          <div style="flex:1;min-width:0;">
+            <div class="search-result-title">${escHtml(o.title)} <span style="font-size:0.75rem;font-weight:400;color:var(--text-muted);">at ${escHtml(o.company)}</span></div>
+            <div class="search-result-sub">${escHtml(o.source_name)} · ${escHtml(o.work_mode)} · ${escHtml(o.salary_or_stipend)}</div>
+          </div>
+          <span style="font-size:0.8rem;color:var(--primary);font-weight:600;">View ↗</span>
+        </div>
+      `).join('');
+    }
+
     container.innerHTML = html;
   } catch (e) {
     container.innerHTML = `<div class="empty-state" style="color:var(--danger);padding:20px;">⚠️ ${escHtml(e.message)}</div>`;
   }
 }
+
+// ══════════════════════════════════════════════════════════════
+//  CAREER HUB: Live Jobs, Internships & Verified University Courses
+// ══════════════════════════════════════════════════════════════
+
+let careerState = {
+  activeTab: 'all', // 'all' | 'recommended' | 'bookmarks'
+  typeFilter: 'all',
+  modeFilter: 'all',
+  searchQuery: '',
+  page: 1,
+  limit: 18,
+  cachedOpportunities: [],
+  currentModalOpp: null
+};
+
+let careerSearchTimeout = null;
+
+async function loadCareerHub() {
+  // 1. Fetch real-time metrics
+  try {
+    const stats = await apiFetch('/career/stats');
+    if (stats) {
+      const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setEl('cstat-total', stats.total || 0);
+      setEl('cstat-jobs', stats.jobs || 0);
+      setEl('cstat-internships', stats.internships || 0);
+      setEl('cstat-courses', stats.courses || 0);
+      setEl('cstat-remote', stats.remote || 0);
+    }
+  } catch (e) {
+    console.warn('Could not load career stats:', e);
+  }
+
+  // 2. Fetch opportunities
+  await fetchCareerOpportunities();
+}
+
+async function fetchCareerOpportunities() {
+  const grid = document.getElementById('career-grid');
+  const pagination = document.getElementById('career-pagination');
+  if (!grid) return;
+
+  grid.innerHTML = '<div class="loading-overlay" style="grid-column:1/-1;"><div class="spinner"></div></div>';
+
+  try {
+    let items = [];
+
+    if (careerState.activeTab === 'recommended') {
+      const data = await apiFetch('/career/recommendations');
+      items = data.recommendations || [];
+      if (pagination) pagination.style.display = 'none';
+    } else if (careerState.activeTab === 'bookmarks') {
+      const data = await apiFetch('/career/bookmarks');
+      items = data.bookmarks || [];
+      if (pagination) pagination.style.display = 'none';
+    } else {
+      const params = new URLSearchParams({
+        page: careerState.page,
+        limit: careerState.limit
+      });
+      if (careerState.typeFilter !== 'all') params.set('type', careerState.typeFilter);
+      if (careerState.modeFilter !== 'all') params.set('work_mode', careerState.modeFilter);
+      if (careerState.searchQuery) params.set('q', careerState.searchQuery);
+
+      const data = await apiFetch(`/career/opportunities?${params.toString()}`);
+      items = data.opportunities || [];
+
+      if (pagination) {
+        pagination.style.display = data.total > careerState.limit ? 'flex' : 'none';
+        const pageInfo = document.getElementById('career-page-info');
+        if (pageInfo) pageInfo.textContent = `Page ${data.page} of ${Math.ceil(data.total / careerState.limit) || 1} (${data.total} listings)`;
+        const btnPrev = document.getElementById('btn-career-prev');
+        const btnNext = document.getElementById('btn-career-next');
+        if (btnPrev) btnPrev.disabled = data.page <= 1;
+        if (btnNext) btnNext.disabled = !data.has_more;
+      }
+    }
+
+    careerState.cachedOpportunities = items;
+    renderCareerGrid(items);
+  } catch (err) {
+    grid.innerHTML = `
+      <div class="empty-state" style="grid-column:1/-1;padding:40px 20px;">
+        <div class="empty-icon">⚠️</div>
+        <h3>Failed to load opportunities</h3>
+        <p style="color:var(--text-muted);font-size:0.85rem;">${escHtml(err.message)}</p>
+        <button class="btn btn-secondary btn-sm" onclick="fetchCareerOpportunities()" style="margin-top:12px;">Retry</button>
+      </div>
+    `;
+  }
+}
+
+function renderCareerGrid(items) {
+  const grid = document.getElementById('career-grid');
+  if (!grid) return;
+
+  if (!items || items.length === 0) {
+    let emptyMsg = 'No opportunities match your current filters.';
+    if (careerState.activeTab === 'bookmarks') emptyMsg = 'You have not saved any opportunities yet. Click the 🔖 icon on any job or course to save it here!';
+    if (careerState.activeTab === 'recommended') emptyMsg = 'Add your skills in Edit Profile to get customized role recommendations!';
+
+    grid.innerHTML = `
+      <div class="empty-state" style="grid-column:1/-1;padding:40px 20px;">
+        <div class="empty-icon">${careerState.activeTab === 'bookmarks' ? '🔖' : '💼'}</div>
+        <h3>No opportunities found</h3>
+        <p style="color:var(--text-muted);font-size:0.85rem;">${emptyMsg}</p>
+        ${careerState.activeTab !== 'all' ? `<button class="btn btn-secondary btn-sm" onclick="switchCareerTab('all')" style="margin-top:12px;">Browse All Opportunities</button>` : ''}
+      </div>
+    `;
+    return;
+  }
+
+  grid.innerHTML = items.map(item => {
+    const isJob = item.type === 'job';
+    const isIntern = item.type === 'internship';
+    const isCourse = item.type === 'course';
+
+    const typeBadge = isCourse
+      ? '<span class="badge" style="background:#fef3c7;color:#b45309;font-weight:700;">🎓 Course</span>'
+      : (isIntern
+        ? '<span class="badge" style="background:#ecfdf5;color:#047857;font-weight:700;">🚀 Internship</span>'
+        : '<span class="badge" style="background:#eff6ff;color:#1d4ed8;font-weight:700;">💼 Job</span>');
+
+    const modeBadge = item.work_mode === 'remote'
+      ? '<span class="badge" style="background:#f5f3ff;color:#6d28d9;font-weight:600;">🌐 Remote</span>'
+      : (item.work_mode === 'hybrid'
+        ? '<span class="badge" style="background:#f1f5f9;color:#475569;font-weight:600;">🏢 Hybrid</span>'
+        : '<span class="badge" style="background:#f1f5f9;color:#475569;font-weight:600;">📍 Onsite</span>');
+
+    const skills = Array.isArray(item.required_skills) ? item.required_skills : [];
+    const skillsHtml = skills.slice(0, 4).map(s => `
+      <span style="font-size:0.72rem;background:var(--bg);border:1px solid var(--border);padding:2px 7px;border-radius:4px;color:var(--text-muted);">${escHtml(s)}</span>
+    `).join('');
+
+    const matchBadge = item.match_score ? `
+      <span class="badge" style="background:#ecfdf5;color:#059669;font-weight:700;border:1px solid rgba(16,185,129,0.3);font-size:0.72rem;" title="Personalized match based on your skills">
+        ⚡ ${item.match_score}% Match
+      </span>
+    ` : '';
+
+    const applyLabel = isCourse ? 'Enroll Now ↗' : 'Apply Now ↗';
+    const bookmarkActive = item.is_bookmarked;
+
+    return `
+      <div class="card career-card" style="display:flex;flex-direction:column;justify-content:space-between;padding:16px 18px;position:relative;border:1px solid var(--border);transition:transform 0.15s ease, box-shadow 0.15s ease;">
+        <div>
+          <!-- Top Row: Source & Type & Bookmark -->
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              ${typeBadge}
+              ${modeBadge}
+              ${matchBadge}
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="toggleCareerBookmark('${item.id}', this)" style="padding:3px 6px;font-size:1.1rem;color:${bookmarkActive ? '#eab308' : 'var(--text-muted)'};" title="${bookmarkActive ? 'Remove Bookmark' : 'Save Bookmark'}">
+              ${bookmarkActive ? '★' : '☆'}
+            </button>
+          </div>
+
+          <!-- Title & Company -->
+          <h3 style="font-size:1.02rem;font-weight:700;line-height:1.35;margin-bottom:4px;cursor:pointer;" onclick="openCareerDetailModal('${item.id}')">
+            ${escHtml(item.title)}
+          </h3>
+          <div style="font-size:0.84rem;color:var(--text-muted);font-weight:500;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+            <span style="color:var(--primary);font-weight:600;">${escHtml(item.company)}</span>
+            <span>·</span>
+            <span>📍 ${escHtml(item.location || 'Remote')}</span>
+          </div>
+
+          <!-- Compensation & Eligibility -->
+          <div style="background:var(--bg);border-radius:var(--radius-sm);padding:8px 10px;margin-bottom:12px;font-size:0.78rem;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+              <span style="color:var(--text-muted);">💰 Compensation:</span>
+              <strong style="color:var(--text);">${escHtml(item.salary_or_stipend || 'Competitive')}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;">
+              <span style="color:var(--text-muted);">🎓 Eligibility:</span>
+              <span style="color:var(--text-muted);text-align:right;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(item.eligibility || 'College Students')}</span>
+            </div>
+          </div>
+
+          <!-- Skills Chips -->
+          ${skills.length > 0 ? `
+            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px;">
+              ${skillsHtml}
+              ${skills.length > 4 ? `<span style="font-size:0.7rem;color:var(--text-muted);align-self:center;">+${skills.length - 4}</span>` : ''}
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- Card Footer -->
+        <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="font-size:0.72rem;color:var(--text-muted);">Source:</span>
+            <span class="badge" style="background:var(--bg);border:1px solid var(--border);font-size:0.7rem;padding:2px 6px;">${escHtml(item.source_name)}</span>
+          </div>
+
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-secondary btn-sm" onclick="trackCareerOpportunity('${item.id}', this)" title="Add directly to your Kanban Job Tracker" style="padding:4px 8px;font-size:0.78rem;">
+              🎯 Track
+            </button>
+            <a href="${escHtml(item.apply_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="padding:4px 10px;font-size:0.78rem;">
+              ${applyLabel}
+            </a>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function setCareerTypeFilter(type) {
+  careerState.typeFilter = type;
+  careerState.page = 1;
+  document.querySelectorAll('[data-career-type]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-career-type') === type);
+  });
+  fetchCareerOpportunities();
+}
+
+function setCareerModeFilter(mode) {
+  careerState.modeFilter = mode;
+  careerState.page = 1;
+  document.querySelectorAll('[data-career-mode]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-career-mode') === mode);
+  });
+  fetchCareerOpportunities();
+}
+
+function switchCareerTab(tab) {
+  careerState.activeTab = tab;
+  careerState.page = 1;
+  ['all', 'recommended', 'bookmarks'].forEach(t => {
+    const btn = document.getElementById(`btn-career-tab-${t}`);
+    if (btn) {
+      btn.className = t === tab ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-ghost';
+    }
+  });
+  fetchCareerOpportunities();
+}
+
+function onCareerSearchInput() {
+  clearTimeout(careerSearchTimeout);
+  careerSearchTimeout = setTimeout(() => {
+    const input = document.getElementById('career-search-input');
+    careerState.searchQuery = input ? input.value.trim() : '';
+    careerState.page = 1;
+    fetchCareerOpportunities();
+  }, 300);
+}
+
+function changeCareerPage(delta) {
+  careerState.page = Math.max(1, careerState.page + delta);
+  fetchCareerOpportunities();
+  const pageContainer = document.getElementById('page-career');
+  if (pageContainer) pageContainer.scrollIntoView({ behavior: 'smooth' });
+}
+
+async function syncCareerHub() {
+  const icon = document.getElementById('career-sync-icon');
+  const btn = document.getElementById('btn-career-sync');
+  if (icon) icon.textContent = '⏳';
+  if (btn) btn.disabled = true;
+
+  try {
+    toast('Syncing with RemoteOK, Arbeitnow & open course catalogs...', 'info');
+    const res = await apiFetch('/career/sync', { method: 'POST' });
+    toast(`✅ Live Sync complete! RemoteOK: +${res.remoteok_count || 0}, Arbeitnow: +${res.arbeitnow_count || 0}`, 'success');
+    await loadCareerHub();
+  } catch (err) {
+    toast(`Sync failed: ${err.message}`, 'error');
+  } finally {
+    if (icon) icon.textContent = '🔄';
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function toggleCareerBookmark(oppId, btnEl) {
+  try {
+    const res = await apiFetch(`/career/opportunities/${oppId}/bookmark`, { method: 'POST' });
+    const isSaved = res.bookmarked;
+    if (btnEl) {
+      btnEl.innerHTML = isSaved ? '★' : '☆';
+      btnEl.style.color = isSaved ? '#eab308' : 'var(--text-muted)';
+      btnEl.title = isSaved ? 'Remove Bookmark' : 'Save Bookmark';
+    }
+    toast(isSaved ? '🔖 Opportunity saved to bookmarks!' : 'Bookmark removed.', 'info');
+
+    // If on bookmarks tab, refresh list
+    if (careerState.activeTab === 'bookmarks') {
+      fetchCareerOpportunities();
+    }
+  } catch (e) {
+    toast(`Could not bookmark: ${e.message}`, 'error');
+  }
+}
+
+async function trackCareerOpportunity(oppId, btnEl) {
+  try {
+    if (btnEl) btnEl.disabled = true;
+    const res = await apiFetch(`/career/opportunities/${oppId}/track`, {
+      method: 'POST',
+      body: JSON.stringify({ notes: 'Tracked from Career Hub' })
+    });
+    toast('🎯 Added to your Kanban Application Tracker!', 'success');
+  } catch (e) {
+    toast(`Could not track: ${e.message}`, 'error');
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+
+function openCareerDetailModal(oppId) {
+  const opp = careerState.cachedOpportunities.find(o => o.id === oppId);
+  const modal = document.getElementById('modal-career-detail');
+  const body = document.getElementById('career-modal-body');
+  const title = document.getElementById('career-modal-title');
+  const badge = document.getElementById('career-modal-badge');
+  const applyBtn = document.getElementById('btn-career-modal-apply');
+  const bookmarkBtn = document.getElementById('btn-career-modal-bookmark');
+  if (!modal || !body) return;
+
+  careerState.currentModalOpp = opp;
+
+  if (opp) {
+    if (title) title.textContent = opp.title;
+    if (badge) {
+      badge.innerHTML = `<span class="badge" style="background:var(--bg-dark);font-size:0.75rem;">${escHtml(opp.company)}</span>`;
+    }
+    if (applyBtn) {
+      applyBtn.href = opp.apply_url;
+      applyBtn.textContent = opp.type === 'course' ? 'Enroll Directly on Official Site ↗' : 'Apply Directly on Official Portal ↗';
+    }
+    if (bookmarkBtn) {
+      bookmarkBtn.textContent = opp.is_bookmarked ? '★ Saved' : '🔖 Bookmark';
+      bookmarkBtn.style.color = opp.is_bookmarked ? '#eab308' : 'inherit';
+    }
+
+    const skills = Array.isArray(opp.required_skills) ? opp.required_skills : [];
+
+    body.innerHTML = `
+      <div style="margin-bottom:14px;padding:12px;background:var(--bg);border-radius:var(--radius-sm);border:1px solid var(--border);">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:0.83rem;">
+          <div><strong style="color:var(--text-muted);">Company / Provider:</strong> ${escHtml(opp.company)}</div>
+          <div><strong style="color:var(--text-muted);">Source Attribution:</strong> ${escHtml(opp.source_name)}</div>
+          <div><strong style="color:var(--text-muted);">Work Mode:</strong> ${escHtml(opp.work_mode)} (${escHtml(opp.location)})</div>
+          <div><strong style="color:var(--text-muted);">Compensation:</strong> ${escHtml(opp.salary_or_stipend || 'Competitive')}</div>
+          <div><strong style="color:var(--text-muted);">Eligibility:</strong> ${escHtml(opp.eligibility || 'Open to all')}</div>
+          <div><strong style="color:var(--text-muted);">Deadline:</strong> ${escHtml(opp.deadline || 'Rolling')}</div>
+        </div>
+      </div>
+
+      ${skills.length > 0 ? `
+        <div style="margin-bottom:14px;">
+          <h4 style="font-size:0.85rem;margin-bottom:6px;color:var(--text-muted);text-transform:uppercase;">Required Skills & Concepts:</h4>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${skills.map(s => `<span class="badge" style="background:var(--bg);border:1px solid var(--border);padding:3px 8px;">${escHtml(s)}</span>`).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      <div>
+        <h4 style="font-size:0.85rem;margin-bottom:6px;color:var(--text-muted);text-transform:uppercase;">Opportunity Overview:</h4>
+        <div style="font-size:0.88rem;line-height:1.6;color:var(--text);white-space:pre-line;max-height:260px;overflow-y:auto;padding-right:6px;">
+          ${escHtml(opp.description || 'No detailed description provided. Click the official apply link to view full specifications.')}
+        </div>
+      </div>
+    `;
+  }
+
+  modal.classList.remove('hidden');
+}
+
+function toggleModalCareerBookmark() {
+  if (!careerState.currentModalOpp) return;
+  toggleCareerBookmark(careerState.currentModalOpp.id, null);
+  const btn = document.getElementById('btn-career-modal-bookmark');
+  careerState.currentModalOpp.is_bookmarked = !careerState.currentModalOpp.is_bookmarked;
+  if (btn) {
+    btn.textContent = careerState.currentModalOpp.is_bookmarked ? '★ Saved' : '🔖 Bookmark';
+    btn.style.color = careerState.currentModalOpp.is_bookmarked ? '#eab308' : 'inherit';
+  }
+}
+
+function trackModalCareerApp() {
+  if (!careerState.currentModalOpp) return;
+  const btn = document.getElementById('btn-career-modal-track');
+  trackCareerOpportunity(careerState.currentModalOpp.id, btn);
+}
+
 
 
 
