@@ -2,11 +2,19 @@
   "name": "campus-connect-platform",
   "version": "2.0.0",
   "description": "Enterprise-grade College Student & Alumni Career Networking Platform (MERN Stack)",
+  "engines": {
+    "node": ">=18",
+    "npm": ">=9"
+  },
   "scripts": {
-    "start": "cd backend && npm start",
+    "postinstall": "npm --prefix backend install && npm --prefix client install",
+    "install:all": "npm install",
+    "start": "npm run build && npm --prefix backend start",
+    "start:backend": "npm --prefix backend start",
     "dev:backend": "cd backend && npm run dev",
     "dev:client": "cd client && npm run dev",
-    "build": "cd client && npm run build",
+    "build": "npm --prefix client run build",
+    "check": "npm run build && npm test",
     "test": "cd backend && npm test",
     "seed": "cd backend && npm run seed"
   }

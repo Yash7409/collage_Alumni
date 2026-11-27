@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const db = require('../db/pool');
 
 // ── Fail-fast: JWT_SECRET must be set ──
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -14,7 +15,10 @@ function authMiddleware(req, res, next) {
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    req.user = decoded;
+    const user = db.prepare('SELECT id, role, is_verified FROM users WHERE id = ?').get(decoded.id);
+    if (!user) return res.status(401).json({ error: 'User no longer exists' });
+    if (!user.is_verified) return res.status(403).json({ error: 'Your account is pending verification' });
+    req.user = { id: user.id, role: user.role };
     next();
   } catch (err) {
     return res.status(401).json({ error: 'Invalid or expired token. Please log in again.' });
@@ -29,7 +33,10 @@ function optionalToken(req, res, next) {
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    req.user = decoded;
+    const user = db.prepare('SELECT id, role, is_verified FROM users WHERE id = ?').get(decoded.id);
+    if (user && user.is_verified) {
+      req.user = { id: user.id, role: user.role };
+    }
   } catch (err) {
     // Ignore invalid optional token
   }

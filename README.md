@@ -84,7 +84,7 @@ Ensure `.env` contains:
 ```env
 PORT=3000
 NODE_ENV=development
-JWT_SECRET=college_connect_super_secure_jwt_secret_key_2026_production
+JWT_SECRET=<generate-a-unique-random-secret-with-at-least-16-characters>
 COLLEGE_EMAIL_DOMAIN=college.edu
 DB_PATH=./db/college_connect.db
 ```

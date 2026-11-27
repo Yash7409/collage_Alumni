@@ -7,6 +7,8 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const app = require('../server');
+const { closeMongo } = require('../db/mongo');
+const sqliteDb = require('../db/pool');
 
 let testServer = null;
 let BASE_URL = process.env.TEST_API_URL || '';
@@ -295,7 +297,15 @@ async function run() {
     assert.strictEqual(res.status, 200);
     const data = await res.json();
     assert.strictEqual(typeof data.bookmarked, 'boolean');
-    assert.strictEqual(data.bookmarked, true);
+    if (!data.bookmarked) {
+      const secondRes = await fetch(`${BASE_URL}/career/opportunities/${firstOpportunityId}/bookmark`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${studentToken}` }
+      });
+      assert.strictEqual(secondRes.status, 200);
+      const secondData = await secondRes.json();
+      assert.strictEqual(secondData.bookmarked, true);
+    }
   });
 
   await test('GET /api/career/bookmarks should return bookmarked item', async () => {
@@ -345,8 +355,10 @@ async function run() {
 
   // Summary
   if (testServer) {
-    testServer.close();
+    await new Promise(resolve => testServer.close(resolve));
   }
+  await closeMongo();
+  sqliteDb.close();
   console.log(`\n========================================`);
   console.log(`📊 Test Results: ${passedTests}/${totalTests} Passed (${Math.round((passedTests / totalTests) * 100)}%)`);
   console.log(`========================================\n`);

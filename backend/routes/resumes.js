@@ -232,6 +232,9 @@ router.get('/reviews/mine', auth, (req, res) => {
 
 // GET /api/resumes/reviews/incoming — reviews for alumni/mentor queue
 router.get('/reviews/incoming', auth, (req, res) => {
+  if (!['alumni', 'recent_grad', 'admin'].includes(req.user.role)) {
+    return res.status(403).json({ error: 'Only alumni or administrators may access the review queue' });
+  }
   const reviews = db.prepare(`
     SELECT rv.*, r.title as resume_title,
       u.name as student_name, u.branch as student_branch, u.batch_year as student_batch_year
@@ -249,6 +252,14 @@ router.get('/reviews/incoming', auth, (req, res) => {
 
 // GET /api/resumes/reviews/:id — single review with resume data
 router.get('/reviews/:id', auth, (req, res) => {
+  const isReviewer = ['alumni', 'recent_grad', 'admin'].includes(req.user.role);
+  if (!isReviewer) {
+    const ownedReview = db.prepare(
+      'SELECT id FROM resume_reviews WHERE id = ? AND student_id = ?'
+    ).get(req.params.id, req.user.id);
+    if (!ownedReview) return res.status(403).json({ error: 'Review not found or unauthorized' });
+  }
+
   const review = db.prepare(`
     SELECT rv.*, r.title as resume_title, r.data_json as resume_data_json, r.template as resume_template,
       s.name as student_name, s.email as student_email, s.branch as student_branch, s.batch_year as student_batch_year,
@@ -258,8 +269,12 @@ router.get('/reviews/:id', auth, (req, res) => {
     JOIN resumes r ON rv.resume_id = r.id
     JOIN users s ON rv.student_id = s.id
     LEFT JOIN users rvw ON rv.reviewer_id = rvw.id
-    WHERE rv.id = ? AND (rv.student_id = ? OR rv.reviewer_id = ? OR rv.reviewer_id IS NULL)
-  `).get(req.params.id, req.user.id, req.user.id);
+    WHERE rv.id = ? AND (
+      rv.student_id = ?
+      OR rv.reviewer_id = ?
+      OR (? = 1 AND rv.reviewer_id IS NULL)
+    )
+  `).get(req.params.id, req.user.id, req.user.id, isReviewer ? 1 : 0);
 
   if (!review) return res.status(404).json({ error: 'Review not found' });
 
@@ -275,6 +290,9 @@ router.get('/reviews/:id', auth, (req, res) => {
 
 // PUT /api/resumes/reviews/:id/feedback — alumni submits feedback
 router.put('/reviews/:id/feedback', auth, (req, res) => {
+  if (!['alumni', 'recent_grad', 'admin'].includes(req.user.role)) {
+    return res.status(403).json({ error: 'Only alumni or administrators may submit resume feedback' });
+  }
   const { score_ats, score_impact, score_skills, overall_feedback, action_items } = req.body;
 
   const review = db.prepare(`

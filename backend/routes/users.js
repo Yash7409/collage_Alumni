@@ -18,8 +18,7 @@ if (!fs.existsSync(uploadsDir)) {
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadsDir),
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase() || '.png';
-    cb(null, `avatar-${uuidv4()}${ext}`);
+    cb(null, `avatar-${uuidv4()}.upload`);
   }
 });
 
@@ -35,6 +34,26 @@ const uploadAvatar = multer({
     }
   }
 });
+
+function detectImageType(file) {
+  const signature = fs.readFileSync(file.path).subarray(0, 12);
+
+  if (signature[0] === 0xff && signature[1] === 0xd8 && signature[2] === 0xff) {
+    return { mime: 'image/jpeg', extension: '.jpg' };
+  }
+  if (signature.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return { mime: 'image/png', extension: '.png' };
+  }
+  if (signature.subarray(0, 6).toString('ascii') === 'GIF87a' ||
+      signature.subarray(0, 6).toString('ascii') === 'GIF89a') {
+    return { mime: 'image/gif', extension: '.gif' };
+  }
+  if (signature.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      signature.subarray(8, 12).toString('ascii') === 'WEBP') {
+    return { mime: 'image/webp', extension: '.webp' };
+  }
+  return null;
+}
 
 function parseUser(u) {
   if (!u) return null;
@@ -81,7 +100,15 @@ router.post('/avatar', auth, uploadAvatar.single('avatar'), (req, res) => {
     return res.status(400).json({ error: 'Please choose an image file (JPEG, PNG, WebP) up to 2MB' });
   }
 
-  const avatarUrl = `/uploads/avatars/${req.file.filename}`;
+  const detected = detectImageType(req.file);
+  if (!detected) {
+    fs.unlinkSync(req.file.path);
+    return res.status(400).json({ error: 'Uploaded file is not a valid JPEG, PNG, WebP, or GIF image' });
+  }
+
+  const safeFilename = `avatar-${uuidv4()}${detected.extension}`;
+  fs.renameSync(req.file.path, path.join(uploadsDir, safeFilename));
+  const avatarUrl = `/uploads/avatars/${safeFilename}`;
   db.prepare('UPDATE users SET avatar_url = ? WHERE id = ?').run(avatarUrl, req.user.id);
 
   res.json({

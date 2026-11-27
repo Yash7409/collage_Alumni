@@ -30,11 +30,9 @@ router.post('/register', async (req, res) => {
   if (isNaN(batchNum) || batchNum < 1990 || batchNum > 2035)
     return res.status(400).json({ error: 'Invalid batch year' });
 
-  const emailDomain = process.env.COLLEGE_EMAIL_DOMAIN || 'college.edu';
-  const isStudentEmail = email.toLowerCase().endsWith('@' + emailDomain.toLowerCase());
-  const isAlumni = ['recent_grad', 'alumni'].includes(role);
-  // Students with college email are auto-verified; alumni need admin approval
-  const is_verified = isStudentEmail && !isAlumni ? 1 : 0;
+  // Public registration never grants verified status or authentication credentials.
+  // An administrator or email-verification workflow must verify the account.
+  const is_verified = 0;
 
   try {
     const existing = db.prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?)').get(email);
@@ -48,10 +46,10 @@ router.post('/register', async (req, res) => {
     ).run(id, name.trim(), email.toLowerCase().trim(), password_hash, role, batchNum, branch.trim(), is_verified);
 
     const user = { id, name: name.trim(), email: email.toLowerCase().trim(), role, is_verified: Boolean(is_verified) };
-    const token = jwt.sign({ id, role }, JWT_SECRET, { expiresIn: '7d' });
     res.status(201).json({
-      message: is_verified ? 'Account created and verified!' : 'Account created. Awaiting admin verification.',
-      token, user
+      pending: true,
+      message: 'Account created. Awaiting administrator verification before login.',
+      user
     });
   } catch (err) {
     console.error('[Register Error]', err);

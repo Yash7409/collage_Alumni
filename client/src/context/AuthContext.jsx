@@ -72,6 +72,10 @@ export function AuthProvider({ children }) {
       method: 'POST',
       body: JSON.stringify(userData)
     });
+    if (res.pending) {
+      addToast(res.message, 'info');
+      return { pending: true };
+    }
     setToken(res.token);
     setTokenState(res.token);
     setUser(res.user);

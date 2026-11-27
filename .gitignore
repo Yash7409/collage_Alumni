@@ -28,6 +28,9 @@ backend/backups/
 backend/uploads/avatars/*
 !backend/uploads/avatars/.gitkeep
 
+# Frontend build output
+client/dist/
+
 # Logs
 logs/
 *.log

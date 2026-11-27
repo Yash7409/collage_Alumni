@@ -22,7 +22,7 @@ export default function AuthPage({ onAuthSuccess }) {
     try {
       if (isRegister) {
         const skillsArray = skills.split(',').map(s => s.trim()).filter(Boolean);
-        await register({
+        const result = await register({
           name,
           email,
           password,
@@ -31,6 +31,7 @@ export default function AuthPage({ onAuthSuccess }) {
           batch_year: parseInt(batchYear),
           skills: skillsArray
         });
+        if (result?.pending) return;
       } else {
         await login(email, password);
       }

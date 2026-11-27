@@ -1,0 +1,12 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+node_modules
+backend/node_modules
+client/node_modules
+client/dist
+backend/db/*.db*
+backend/backups
+backend/uploads/avatars/*

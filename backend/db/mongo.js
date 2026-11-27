@@ -33,6 +33,11 @@ async function connectMongo() {
     // Local MongoDB not running, gracefully proceed to embedded MongoMemoryServer
   }
 
+  if (process.env.NODE_ENV === 'production') {
+    console.warn('MongoDB is unavailable and embedded MongoDB is disabled in production.');
+    return null;
+  }
+
   // 3. Start embedded MongoMemoryServer
   try {
     console.log('🚀 Starting embedded MongoMemoryServer for instant zero-dependency execution...');

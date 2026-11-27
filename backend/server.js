@@ -33,7 +33,7 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
       imgSrc: ["'self'", "data:", "blob:", "https:", "http:"],
@@ -50,7 +50,10 @@ const allowedOrigins = process.env.ALLOWED_ORIGINS
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin) || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:')) {
+    if (!origin) {
+      return callback(null, true);
+    }
+    if (origin && allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
     return callback(new Error('Blocked by CORS policy'));
@@ -120,7 +123,9 @@ app.use('/api/career', require('./routes/career'));
 app.get('/api/health', (req, res) => res.json({
   status: 'ok',
   db: 'sqlite',
-  mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'initializing',
+  mongodb: mongoose.connection.readyState === 1
+    ? 'connected'
+    : (process.env.NODE_ENV === 'production' ? 'disabled-or-unavailable' : 'initializing'),
   time: new Date()
 }));
 

@@ -2,9 +2,9 @@ const mongoose = require('mongoose');
 
 const bookmarkSchema = new mongoose.Schema({
   custom_id: { type: String, unique: true, sparse: true },
-  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   user_id_str: { type: String },
-  opportunity: { type: mongoose.Schema.Types.ObjectId, ref: 'Opportunity', required: true },
+  opportunity: { type: mongoose.Schema.Types.ObjectId, ref: 'Opportunity' },
   opportunity_id_str: { type: String }
 }, {
   timestamps: { createdAt: 'created_at', updatedAt: false }

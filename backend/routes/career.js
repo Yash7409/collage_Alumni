@@ -117,7 +117,10 @@ router.post('/opportunities/:id/track', verifyToken, async (req, res, next) => {
  * POST /api/career/sync
  * Trigger sync of live jobs & opportunities from official APIs
  */
-router.post('/sync', async (req, res, next) => {
+router.post('/sync', verifyToken, async (req, res, next) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Admin only' });
+  }
   try {
     const result = await careerService.syncAll();
     res.json(result);
